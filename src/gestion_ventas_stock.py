@@ -1,14 +1,38 @@
-
 from abc import ABC, abstractmethod
 
+# Constantes de negocio: un solo lugar para cambiar tasas y descuentos
+TASA_ITBIS = 0.18
+FACTOR_DESCUENTO_MAYORISTA = 0.85   # equivale a 15 % de descuento por volumen
 
-def _validar_subtotal(subtotal: float) -> None:
-    """Valida que el subtotal sea numérico y no negativo."""
-    if isinstance(subtotal, bool) or not isinstance(subtotal, (int, float)):
-        raise TypeError("El subtotal debe ser numérico.")
-    if subtotal < 0:
-        raise ValueError("El subtotal no puede ser negativo.")
 
+# Validaciones reutilizables (Extract Method): cada función tiene un solo propósito
+
+def _exigir_tipo_entero(valor, nombre: str) -> None:
+    """Exige un entero (no bool)."""
+    if isinstance(valor, bool) or not isinstance(valor, int):
+        raise TypeError(f"{nombre} debe ser un número entero.")
+
+
+def _exigir_no_negativo(valor, nombre: str) -> None:
+    """Exige un valor mayor o igual que cero."""
+    if valor < 0:
+        raise ValueError(f"{nombre} no puede ser negativo.")
+
+
+def _exigir_positivo(valor, nombre: str) -> None:
+    """Exige un valor mayor que cero."""
+    if valor <= 0:
+        raise ValueError(f"{nombre} debe ser mayor que cero.")
+
+
+def _exigir_numero(valor, nombre: str) -> None:
+    """Exige un número (int o float, no bool) mayor o igual que cero."""
+    if isinstance(valor, bool) or not isinstance(valor, (int, float)):
+        raise TypeError(f"{nombre} debe ser numérico.")
+    _exigir_no_negativo(valor, nombre)
+
+
+# 1. Interfaz Estrategia para el cálculo de ventas en INPORTADORA_GR
 
 class EstrategiaVenta(ABC):
 
@@ -16,84 +40,56 @@ class EstrategiaVenta(ABC):
     def calcular_total(self, subtotal: float) -> float:
         pass
 
+# 2. Estrategias Concretas según el tipo de cliente/venta
 
 class VentaDetalle(EstrategiaVenta):
-    """Venta al detalle: aplica 18% de ITBIS."""
+    """Venta estándar al detalle: aplica 18% de ITBIS sin descuento."""
 
     def calcular_total(self, subtotal: float) -> float:
-        _validar_subtotal(subtotal)
-        itbis = subtotal * 0.18
+        _exigir_numero(subtotal, "El subtotal")
+        itbis = subtotal * TASA_ITBIS
         return round(subtotal + itbis, 2)
 
-
 class VentaMayorista(EstrategiaVenta):
-    """Venta mayorista: 15% de descuento y 18% de ITBIS."""
+    """Venta al por mayor: aplica 15% de descuento por volumen + 18% ITBIS."""
 
     def calcular_total(self, subtotal: float) -> float:
-        _validar_subtotal(subtotal)
-        con_descuento = subtotal * 0.85
-        itbis = con_descuento * 0.18
+        _exigir_numero(subtotal, "El subtotal")
+        con_descuento = subtotal * FACTOR_DESCUENTO_MAYORISTA
+        itbis = con_descuento * TASA_ITBIS
         return round(con_descuento + itbis, 2)
 
-
 class VentaExenta(EstrategiaVenta):
-    """Venta exenta de ITBIS."""
+    """Venta con comprobante gubernamental o régimen especial exento de ITBIS."""
 
     def calcular_total(self, subtotal: float) -> float:
-        _validar_subtotal(subtotal)
+        _exigir_numero(subtotal, "El subtotal")
         return round(subtotal, 2)
 
+# 3. Contexto: Módulo de Procesamiento de Ventas y Control de Stock
 
 class ProcesadorVenta:
 
     def __init__(self, estrategia: EstrategiaVenta):
-        self._validar_estrategia(estrategia)
+        self.cambiar_estrategia(estrategia)
+
+    def cambiar_estrategia(self, estrategia: EstrategiaVenta) -> None:
+        if not isinstance(estrategia, EstrategiaVenta):
+            raise TypeError("La estrategia debe ser una instancia de EstrategiaVenta.")
         self._estrategia = estrategia
 
     @staticmethod
-    def _validar_estrategia(estrategia) -> None:
-        if not isinstance(estrategia, EstrategiaVenta):
-            raise TypeError(
-                "La estrategia debe ser una instancia de EstrategiaVenta."
-            )
+    def _validar_venta(cantidad, precio_unitario, stock_actual) -> None:
+        _exigir_tipo_entero(cantidad, "La cantidad")
+        _exigir_positivo(cantidad, "La cantidad")
+        _exigir_numero(precio_unitario, "El precio unitario")
+        _exigir_tipo_entero(stock_actual, "El stock actual")
+        _exigir_no_negativo(stock_actual, "El stock actual")
 
-    def cambiar_estrategia(self, estrategia: EstrategiaVenta) -> None:
-        self._validar_estrategia(estrategia)
-        self._estrategia = estrategia
-
-    def procesar_venta(
-        self,
-        producto: str,
-        cantidad: int,
-        precio_unitario: float,
-        stock_actual: int
-    ) -> dict:
-
-        if isinstance(cantidad, bool) or not isinstance(cantidad, int):
-            raise TypeError("La cantidad debe ser un número entero.")
-
-        if cantidad <= 0:
-            raise ValueError("La cantidad debe ser mayor que cero.")
-
-        if isinstance(precio_unitario, bool) or not isinstance(
-            precio_unitario, (int, float)
-        ):
-            raise TypeError("El precio unitario debe ser numérico.")
-
-        if precio_unitario < 0:
-            raise ValueError("El precio unitario no puede ser negativo.")
-
-        if isinstance(stock_actual, bool) or not isinstance(stock_actual, int):
-            raise TypeError("El stock actual debe ser un número entero.")
-
-        if stock_actual < 0:
-            raise ValueError("El stock actual no puede ser negativo.")
-
+    def procesar_venta(self, producto: str, cantidad: int, precio_unitario: float, stock_actual: int) -> dict:
+        self._validar_venta(cantidad, precio_unitario, stock_actual)
         if cantidad > stock_actual:
-            raise ValueError(
-                f"Stock insuficiente para '{producto}'. "
-                f"Disponible: {stock_actual}"
-            )
+            raise ValueError(f"Stock insuficiente para '{producto}'. Disponible: {stock_actual}")
 
         subtotal = cantidad * precio_unitario
         total_final = self._estrategia.calcular_total(subtotal)
@@ -108,19 +104,13 @@ class ProcesadorVenta:
         }
 
 
+# --- Ejecución de prueba para evidencia en consola ---
 if __name__ == "__main__":
-
     procesador = ProcesadorVenta(VentaDetalle())
-
-    print("1. Venta Detalle:",
-          procesador.procesar_venta("Taladro Percutor", 2, 3500.0, 20))
+    print("1. Venta Detalle:", procesador.procesar_venta("Taladro Percutor", 2, 3500.0, 20))
 
     procesador.cambiar_estrategia(VentaMayorista())
-
-    print("2. Venta Mayorista:",
-          procesador.procesar_venta("Taladro Percutor", 10, 3500.0, 18))
+    print("2. Venta Mayorista:", procesador.procesar_venta("Taladro Percutor", 10, 3500.0, 18))
 
     procesador.cambiar_estrategia(VentaExenta())
-
-    print("3. Venta Exenta:",
-          procesador.procesar_venta("Taladro Percutor", 5, 3500.0, 8))
+    print("3. Venta Exenta:", procesador.procesar_venta("Taladro Percutor", 5, 3500.0, 8))
