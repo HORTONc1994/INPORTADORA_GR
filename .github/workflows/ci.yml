@@ -1,0 +1,59 @@
+name: CI - INPORTADORA_GR
+
+# Se ejecuta en cada push, en cada pull request y de forma manual desde la pestaña Actions
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  validar:
+    name: Validar con Python ${{ matrix.python-version }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: [ "3.9", "3.12" ]
+
+    env:
+      PYTHONPATH: .:src
+
+    steps:
+      - name: 1. Descargar el código (integración del cambio)
+        uses: actions/checkout@v4
+
+      - name: 2. Preparar Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: 3. Instalar herramientas
+        run: |
+          python -m pip install --upgrade pip
+          pip install coverage flake8
+          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+
+      - name: 4. Revisar errores de sintaxis (lint)
+        run: flake8 src tests --select=E9,F63,F7,F82 --show-source --statistics
+
+      - name: 5. Ejecutar pruebas unitarias con cobertura
+        run: |
+          coverage run --source=src -m unittest discover -s tests -v
+          coverage report -m
+
+      - name: 6. Publicar resumen de cobertura
+        if: always()
+        run: |
+          echo "### Cobertura (Python ${{ matrix.python-version }})" >> "$GITHUB_STEP_SUMMARY"
+          coverage report --format=markdown >> "$GITHUB_STEP_SUMMARY" || true
+
+      - name: 7. Guardar reporte de cobertura
+        if: always()
+        run: coverage xml
+
+      - name: 8. Subir resultados como artefacto
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cobertura-python-${{ matrix.python-version }}
+          path: coverage.xml
