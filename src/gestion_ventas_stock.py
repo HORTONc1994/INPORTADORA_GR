@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
 
 # Constantes de negocio: un solo lugar para cambiar tasas y descuentos
-TASA_ITBIS = 0.18
+TASA_ITBIS = 0.16
 FACTOR_DESCUENTO_MAYORISTA = 0.85   # equivale a 15 % de descuento por volumen
 
 
