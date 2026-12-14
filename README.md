@@ -109,3 +109,16 @@ El proyecto cuenta con un repositorio de GitHub, documentación inicial de la ar
 * **Mantenibilidad:** Cambios en tasas de ITBIS o descuentos por volumen se aíslan en clases independientes.
 * **Flexibilidad y Reutilización:** Estrategias intercambiables dinámicamente y reutilizables en cotizaciones y facturación.
 * **Evolución futura:** Facilita la implementación de pruebas unitarias aisladas en las siguientes unidades de la asignatura.
+
+
+---
+
+## Gestión de configuración
+
+### Estrategia de ramas
+- `main`: versión estable del sistema.
+- `feature/…`, `fix/…`, `docs/…`: una rama corta por cada cambio.
+- Los cambios llegan a `main` mediante un pull request revisado.
+
+### Versiones
+Cada versión estable se identifica con una etiqueta (`v1.1.0`) y se describe en `CHANGELOG.md`.
