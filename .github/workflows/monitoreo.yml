@@ -1,0 +1,45 @@
+name: Monitoreo de rendimiento
+
+# Se ejecuta a mano desde la pestaña Actions (Run workflow) para medir una versión del código
+on:
+  workflow_dispatch:
+    inputs:
+      etiqueta:
+        description: "Etiqueta de la medición (por ejemplo ANTES o DESPUES)"
+        required: true
+        default: "ANTES"
+
+jobs:
+  monitoreo:
+    name: Monitorear procesar_venta
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: 1. Descargar el código
+        uses: actions/checkout@v4
+
+      - name: 2. Preparar Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 3. Ejecutar el monitoreo
+        env:
+          ETIQUETA: ${{ inputs.etiqueta }}
+        run: |
+          python monitoreo/benchmark_ventas.py "$ETIQUETA" | tee resultado.txt
+
+      - name: 4. Publicar resumen
+        if: always()
+        run: |
+          echo "### Monitoreo de rendimiento" >> "$GITHUB_STEP_SUMMARY"
+          echo "Rama: ${GITHUB_REF_NAME} · Commit: ${GITHUB_SHA::7}" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          cat resultado.txt >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+      - name: 5. Guardar resultado
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: monitoreo-resultado
+          path: resultado.txt
