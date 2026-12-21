@@ -25,8 +25,15 @@ def _exigir_positivo(valor, nombre: str) -> None:
         raise ValueError(f"{nombre} debe ser mayor que cero.")
 
 
+_TIPOS_NUMERICOS = (int, float)   # tipos exactos: excluye bool y subclases
+
+
 def _exigir_numero(valor, nombre: str) -> None:
     """Exige un número (int o float, no bool) mayor o igual que cero."""
+    # Camino rápido: el caso válido (el más frecuente) se resuelve sin llamadas extra
+    if type(valor) in _TIPOS_NUMERICOS and valor >= 0:
+        return
+    # Camino lento: valida paso a paso para lanzar exactamente el mismo error
     if isinstance(valor, bool) or not isinstance(valor, (int, float)):
         raise TypeError(f"{nombre} debe ser numérico.")
     _exigir_no_negativo(valor, nombre)
@@ -80,6 +87,12 @@ class ProcesadorVenta:
 
     @staticmethod
     def _validar_venta(cantidad, precio_unitario, stock_actual) -> None:
+        # Camino rápido: si todos los datos son válidos, se comprueban en una sola expresión
+        if (type(cantidad) is int and cantidad > 0
+                and type(precio_unitario) in _TIPOS_NUMERICOS and precio_unitario >= 0
+                and type(stock_actual) is int and stock_actual >= 0):
+            return
+        # Camino lento: mismas validaciones, en el mismo orden y con los mismos mensajes
         _exigir_tipo_entero(cantidad, "La cantidad")
         _exigir_positivo(cantidad, "La cantidad")
         _exigir_numero(precio_unitario, "El precio unitario")
